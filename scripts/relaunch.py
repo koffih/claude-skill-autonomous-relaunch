@@ -179,8 +179,17 @@ def run_hooks(event: str, name: str) -> None:
     if not d.is_dir():
         return
     env = dict(os.environ, AUTONOMOUS_RELAUNCH_HOME=str(HOME), RELAUNCH_PROJECT=name, RELAUNCH_EVENT=event)
-    for h in sorted(d.iterdir()):
+    try:
+        hooks = sorted(d.iterdir())
+    except OSError as e:
+        print(f"warning:   hooks/{event} unreadable, no hook run: {e}", file=sys.stderr)
+        return
+    for h in hooks:
+        if h.name.startswith("."):
+            continue
         if not (h.is_file() and os.access(h, os.X_OK)):
+            print(f"warning:   hook {event}/{h.name} skipped: not an executable file (broken link or no chmod +x)",
+                  file=sys.stderr)
             continue
         try:
             r = subprocess.run([str(h)], capture_output=True, text=True, timeout=300, env=env, cwd=HOME)

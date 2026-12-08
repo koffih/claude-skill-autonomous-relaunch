@@ -224,10 +224,12 @@ class HookTest(unittest.TestCase):
         (hooks / "20-bad").write_text("#!/bin/sh\necho boom; exit 3\n")
         for h in hooks.iterdir():
             h.chmod(0o755)
+        (hooks / "30-not-exec").write_text("#!/bin/sh\nexit 0\n")
         r = self.setup_project()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.home / "seen").read_text().strip(), "neuf")
         self.assertIn("hook 20-bad", r.stderr.replace("after-setup/", ""))
+        self.assertIn("30-not-exec skipped", r.stderr)
         self.assertTrue((self.home / "projects/neuf/config.json").exists())
 
     def test_new_project_appears_in_fleet_progress_index(self):
