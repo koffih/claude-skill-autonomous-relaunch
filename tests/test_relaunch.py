@@ -190,5 +190,61 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(s["unmerged_commits"], 3)
 
 
+class HookTest(unittest.TestCase):
+    """setup runs $AUTONOMOUS_RELAUNCH_HOME/hooks/after-setup/*, so a new project joins reports by itself."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="relaunch-hook-"))
+        self.home = self.tmp / "state"
+        (self.home / "hooks" / "after-setup").mkdir(parents=True)
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        (self.bin / "systemctl").write_text("#!/bin/sh\nexit 0\n")
+        (self.bin / "systemctl").chmod(0o755)
+        repo = self.repo = self.tmp / "neuf"
+        repo.mkdir()
+        (repo / "plan.md").write_text("# Plan : projet neuf\n\n1. **Premiere tache**. Done when: x\n"
+                                      "2. **Seconde tache**. Done when: y\n")
+        for cmd in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-qm", "init"]):
+            subprocess.run(["git", "-C", str(repo), *cmd], check=True, capture_output=True,
+                           env=dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                                    GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t"))
+        self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}",
+                        AUTONOMOUS_RELAUNCH_HOME=str(self.home), XDG_CONFIG_HOME=str(self.tmp / "cfg"),
+                        GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                        GIT_COMMITTER_EMAIL="t@t", PROGRESSION_SORTIE=str(self.tmp / "out"))
+
+    def setup_project(self):
+        return subprocess.run([sys.executable, str(RUNNER), "setup", str(self.repo), "--name", "neuf"],
+                              capture_output=True, text=True, env=self.env)
+
+    def test_hooks_run_and_failure_only_warns(self):
+        hooks = self.home / "hooks" / "after-setup"
+        (hooks / "10-ok").write_text('#!/bin/sh\necho "$RELAUNCH_PROJECT" > "$AUTONOMOUS_RELAUNCH_HOME/seen"\n')
+        (hooks / "20-bad").write_text("#!/bin/sh\necho boom; exit 3\n")
+        for h in hooks.iterdir():
+            h.chmod(0o755)
+        r = self.setup_project()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.home / "seen").read_text().strip(), "neuf")
+        self.assertIn("hook 20-bad", r.stderr.replace("after-setup/", ""))
+        self.assertTrue((self.home / "projects/neuf/config.json").exists())
+
+    def test_new_project_appears_in_fleet_progress_index(self):
+        script = Path(os.environ.get("PROGRESSION_FLOTTE",
+                                     Path.home() / "autonomous-relaunch" / "progression-flotte.py"))
+        if not script.exists():
+            self.skipTest(f"no fleet progress script at {script}")
+        (self.home / "hooks" / "after-setup" / "progression").symlink_to(script)
+        r = self.setup_project()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("warning:   hook", r.stderr)
+        index = (self.tmp / "out" / "index.html").read_text()
+        self.assertIn('href="neuf/index.html"', index)
+        data = json.loads((self.tmp / "out" / "neuf" / "progression.json").read_text())
+        self.assertEqual((data["taches_total"], data["taches_faites"]), (2, 0))
+        self.assertEqual(data["tache_en_cours"], "1. Premiere tache")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

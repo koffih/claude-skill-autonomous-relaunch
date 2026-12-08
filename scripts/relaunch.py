@@ -161,6 +161,7 @@ def cmd_setup(a) -> None:
     }
     write_json(pdir / "config.json", cfg)
     write_units(cfg)
+    run_hooks("after-setup", name)
     if not a.check:
         print("warning:   no --check given: the runner will only judge git-level rules, "
               "not whether the project still works")
@@ -168,6 +169,28 @@ def cmd_setup(a) -> None:
     print(f"timer:     written, NOT enabled. Try one night by hand first:")
     print(f"           {SCRIPT} run {name} --sessions 1")
     print(f"           then: {SCRIPT} enable {name}")
+
+
+def run_hooks(event: str, name: str) -> None:
+    """Run every executable in $AUTONOMOUS_RELAUNCH_HOME/hooks/<event>/ (sorted), for example a
+    fleet progress report that must include a new project without anyone asking. A failing hook
+    is reported loudly but does not undo the setup."""
+    d = HOME / "hooks" / event
+    if not d.is_dir():
+        return
+    env = dict(os.environ, AUTONOMOUS_RELAUNCH_HOME=str(HOME), RELAUNCH_PROJECT=name, RELAUNCH_EVENT=event)
+    for h in sorted(d.iterdir()):
+        if not (h.is_file() and os.access(h, os.X_OK)):
+            continue
+        try:
+            r = subprocess.run([str(h)], capture_output=True, text=True, timeout=300, env=env, cwd=HOME)
+            rc, out = r.returncode, (r.stdout + r.stderr).strip()
+        except (OSError, subprocess.TimeoutExpired) as e:
+            rc, out = -1, str(e)
+        if rc == 0:
+            print(f"hook:      {event}/{h.name} ok")
+        else:
+            print(f"warning:   hook {event}/{h.name} failed (exit {rc}): {out[-300:]}", file=sys.stderr)
 
 
 def unit_dir() -> Path:

@@ -84,6 +84,11 @@ amplifies its mistakes.
 | `relaunch.py enable <name>` / `disable <name>` | nightly timer on or off |
 | `relaunch.py remove <name>` | drop the timer and config; the branch and worktree are kept |
 
+Hooks: after `setup` writes the config, every executable in
+`$AUTONOMOUS_RELAUNCH_HOME/hooks/after-setup/` runs (sorted, `RELAUNCH_PROJECT` set), so a fleet
+report such as a progress page includes the new project with no other step; a failing hook is
+printed as a warning and does not undo the setup.
+
 Setup options: `--sessions` (3), `--session-minutes` (90), `--at` (01:30), `--check`,
 `--model`, `--focus` (text passed to `/autonomous-mode`, default "follow plan.md"),
 `--permission-mode` (default `bypassPermissions`, since nobody can answer a prompt at
