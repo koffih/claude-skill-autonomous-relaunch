@@ -285,6 +285,10 @@ Rules of this run, checked by the runner after you finish:
   A deleted test file stops the night; edits to existing tests and check files are reported.
 - Commit every coherent unit of work. Before you end: commit everything (leave the working tree
   clean), and update {PROGRESS} with what was done, what is blocked and the next logical action.
+- Keep progress measurable by a machine: {PROGRESS} holds one table with a header row
+  `| Task | State | Proof |` and one row per numbered task of {PLAN}, starting with its number
+  (`| 3. Title | done | command that proves it |`); write `done` in State only once its "Done when"
+  holds. Commit each finished task's report with the subject `Journal: task <N> done`.
 - When every task of {PLAN} is done and verified, add the exact line `Plan status: complete`
   to {PROGRESS} and commit it. Do not add that line otherwise.
 - After you finish, the runner runs `{check}` on its own. If it passed before your session and

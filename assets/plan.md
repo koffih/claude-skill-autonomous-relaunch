@@ -23,6 +23,8 @@ The runner runs this after every session, on its own: `<npm test | pytest -q | m
 ## Tasks, in order
 
 Each task says how a machine can tell it is done. "Make it better" is not a task.
+Keep the `N. **Title**` form below: progress reports count the tasks by it, and the sessions
+report each one as done in the table of AUTONOMOUS_PROGRESS.md under the same number.
 
 1. **<Task>**
    Done when: <a command passes, a file exists, a page answers 200, a test covers X>.

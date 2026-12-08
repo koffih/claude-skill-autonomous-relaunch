@@ -190,6 +190,24 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(s["unmerged_commits"], 3)
 
 
+class ProgressFormatTest(unittest.TestCase):
+    """Every session is told to report tasks in a form a progress report can count."""
+
+    def test_relay_prompt_asks_for_a_countable_task_table(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("relaunch", RUNNER)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        text = mod.relay_prompt({"check": "true", "branch": "autonomous/x"}, 1, 3)
+        self.assertIn("| Task | State | Proof |", text)
+        self.assertIn("Journal: task <N> done", text)
+
+    def test_plan_template_keeps_numbered_bold_tasks(self):
+        tpl = (RUNNER.parent.parent / "assets" / "plan.md").read_text()
+        self.assertRegex(tpl, r"(?m)^1\. \*\*")
+        self.assertIn("`N. **Title**`", tpl)
+
+
 class HookTest(unittest.TestCase):
     """setup runs $AUTONOMOUS_RELAUNCH_HOME/hooks/after-setup/*, so a new project joins reports by itself."""
 
